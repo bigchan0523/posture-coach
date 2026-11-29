@@ -5,7 +5,8 @@
 //  2) 부위 지정: 가슴·골반·양 허벅지·양 정강이 (흔들어서 찾기)
 //  3) 보정 (SlimeVR의 '전체 초기화' + '부착 방향 초기화'와 같은 원리)
 //     - 똑바로 서기: 지금 자세를 '모든 뼈가 수직'인 기준으로 저장 → 트래커를 어떤 방향으로 붙였든 상관없음
-//     - 살짝 앉기: 허벅지가 나가는 방향으로 '몸의 앞쪽'을 알아냄
+//     - 스키 자세(무릎 굽히고 상체 숙이기): 트래커마다 '몸의 앞쪽'이 어느 쪽인지 알아냄
+//       ※ 트래커는 저마다 수평 방향(요) 기준이 다름 (지자기 센서 없이 켜진 순간이 0°) → 반드시 트래커별로 따로 맞춰야 함
 //  4) 매 순간: 기준 대비 회전 = 각 뼈의 방향 → 뼈 길이를 이어 붙여 3D 뼈대
 //  5) 운동 판정은 카메라와 똑같은 YAML 규칙을 쓰도록, 3D 뼈대를 '옆(또는 정면)에서 찍은 사진'처럼 평면에 투영
 //
@@ -37,6 +38,12 @@ function qfromTo(a, b) {
   return qnorm([c[0], c[1], c[2], 1 + d]);
 }
 
+// 수평 회전(요): 위(y)축 둘레. heading = 위에서 본 방향각, qyaw(a)로 돌리면 heading이 a만큼 늘어남
+const heading = (v) => Math.atan2(v[0], v[2]);
+const qyaw = (rad) => [0, Math.sin(rad / 2), 0, Math.cos(rad / 2)];
+/** 회전 q에서 위축 둘레로 돈 각도만 뽑기 (swing-twist 분해) */
+const twistY = (q) => 2 * Math.atan2(q[1], q[3]);
+
 // ---------- 벡터 ----------
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -46,6 +53,10 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 const norm = (a) => { const n = Math.hypot(...a) || 1; return mul(a, 1 / n); };
 const flat = (a) => norm([a[0], 0, a[2]]);
 const UP = [0, 1, 0], DOWN = [0, -1, 0];
+// 보정 뒤 모든 부위가 함께 쓰는 '몸의 앞쪽' (보정한 순간 몸이 바라본 방향을 이 방향으로 맞춤)
+const FWD = [0, 0, -1];
+// 스키 자세에서 이만큼(약 11.5°)은 기울어야 그 트래커의 앞쪽을 믿을 수 있음
+const MIN_TILT = 0.2;
 const deg = (r) => (r * 180) / Math.PI;
 const angle3 = (a, b) => deg(Math.acos(Math.max(-1, Math.min(1, dot(norm(a), norm(b))))));
 
@@ -84,6 +95,14 @@ const PART = Object.fromEntries(PARTS.map((p) => [p.id, p]));
 const LEGS = ["l_thigh", "r_thigh", "l_shin", "r_shin"];
 
 const ARMS = ["l_upper_arm", "r_upper_arm", "l_lower_arm", "r_lower_arm"];
+const TORSO_PARTS = ["upper_chest", "chest", "waist", "hip"];
+// 스키 자세에서 그 뼈의 '위쪽'이 기우는 방향: +1 = 앞 (몸통·정강이), -1 = 뒤 (허벅지·앞으로 뻗은 팔)
+const skiSign = (id) => (/thigh|arm|hand/.test(id) ? -1 : 1);
+// 스키 자세에서 거의 안 기우는 부위(발·어깨 등)가 방향을 물려받을 이웃 부위
+const INHERIT = {
+  l_foot: ["l_shin"], r_foot: ["r_shin"], l_hand: ["l_lower_arm", "l_upper_arm"], r_hand: ["r_lower_arm", "r_upper_arm"],
+  l_shoulder: TORSO_PARTS, r_shoulder: TORSO_PARTS, head: ["neck", ...TORSO_PARTS], neck: ["head", ...TORSO_PARTS],
+};
 
 // 트래커 개수 세트: 6개(다리용 / 팔용) · 10개(다리 + 팔). 팔·다리는 한쪽에 2개씩 (위팔·아래팔 / 허벅지·정강이)
 export const SETS = [
@@ -179,12 +198,13 @@ class DemoSource {
 export function demoDirections(sim, scene, t) {
   const { sidePose, frontPose, cycle } = sim;
   if (scene.startsWith("shake:")) scene = "stand";
-  const k = scene === "stand" ? 0 : scene === "calib" || scene === "bow" ? Math.min(1, t / 0.6) * 0.45 : t < 1 ? 0 : cycle(((t - 1) % 2.6) / 2.6);
+  const k = scene === "stand" ? 0 : scene === "calib" || scene === "bow" ? Math.min(1, t / 0.6) : t < 1 ? 0 : cycle(((t - 1) % 2.6) / 2.6);
   const nth = Math.floor((t - 1) / 2.6), alt = nth % 2 === 0, d = nth % 3 === 2 ? 0.45 : 1, kd = k * d;
   const S = {
     stand: () => sidePose({}),
-    calib: () => sidePose({ trunk: 20 * k, L: { hip: 60 * k, knee: 80 * k } }),
-    bow: () => sidePose({ trunk: 70 * k }),
+    // 스키 자세: 무릎 굽히고(무릎이 발끝 쪽으로) 상체 숙이고 두 팔은 앞으로
+    calib: () => sidePose({ trunk: 30 * k, L: { hip: 55 * k, knee: 80 * k }, arm: { sh: 50 * k, el: 30 * k } }),
+    bow: () => sidePose({ trunk: 30 * k, arm: { sh: 50 * k, el: 30 * k } }),
     squat: () => sidePose({ trunk: 40 * kd, L: { hip: 95 * kd, knee: 120 * kd } }),
     lunge: () => { const f = { hip: 80 * kd, knee: 90 * kd }, b = { hip: -25 * kd, knee: 100 * kd }; return sidePose({ trunk: 5 * kd, L: alt ? f : b, R: alt ? b : f }); },
     side_lunge: () => frontPose({ drop: 0.35 * kd, caveL: -0.35 * kd, legL: { abd: 30 }, legR: { abd: 30 } }),
@@ -246,7 +266,7 @@ class TrackerRig {
     this.ips = [];
     this.log = [];
     this.listeners = new Set();
-    this.calib = null;           // { q0: {part: q}, fwd: {part: v}, done: bool }
+    this.calib = null;           // { q0: {part: q}, yaw: {part: q} | null, done: bool }
     this.demo = typeof location !== "undefined" && new URLSearchParams(location.search).has("demo");
   }
 
@@ -346,73 +366,90 @@ class TrackerRig {
   }
 
   // ---------- 보정 ----------
+  /** 보정이 꼭 돼야 하는 부위: 세트의 몸통 + 팔·다리 */
+  get mustParts() { return [...SPINE_ROOT.filter((p) => this.inSet(p) && this.assign[p]), ...(this.hasLegs ? LEGS : []), ...(this.hasArms ? ARMS : [])]; }
+
   /** 1단계: 똑바로 서서 팔을 내린 자세를 기준으로 저장
-   *  only: 이 부위만 다시 맞춤 (운동 중 자동 재보정은 팔을 빼고 몸통·다리만) */
+   *  only: 이 부위만 다시 맞춤 (운동 중 자동 재보정은 팔을 빼고 몸통·다리만)
+   *  이미 2단계까지 했으면 다시 서기만 해도 됨: 처음 섰을 때와 비교해 트래커가 수평으로 돌아간 만큼(드리프트 + 몸을 돌린 만큼)을 부위별로 되돌림 */
   calibrateStand({ only = null } = {}) {
     const old = this.calib;
     const root = SPINE_ROOT.find((p) => this.live(p));
     if (!root) return { ok: false, msg: "골반이나 가슴 트래커가 연결돼 있어야 해요" };
-    // 이미 앞쪽을 알고 있으면 유지 (다시 서기만 해도 방향 틀어짐(드리프트)이 고쳐짐)
-    let fwd = null;
-    const oldRoot = old?.fwd && SPINE_ROOT.find((p) => old.fwd[p] && old.q0[p] && this.live(p));
-    if (oldRoot) fwd = flat(qrot(this.rel(oldRoot), old.fwd[oldRoot]));
+    const keep = !!old?.yaw;
     const q0 = only && old ? { ...old.q0 } : {};
-    const f = only && old?.fwd ? { ...old.fwd } : {};
+    const yaw = keep ? (only ? { ...old.yaw } : {}) : null;
     const missing = [];
     for (const p of this.parts) {
       if (only && !only.includes(p.id)) continue;
       const t = this.live(p.id);
-      if (t) { q0[p.id] = t.qw; if (fwd) f[p.id] = fwd; } else if (this.assign[p.id]) missing.push(p.name);
+      if (!t) { if (this.assign[p.id]) missing.push(p.name); continue; }
+      if (keep && old.q0[p.id] && old.yaw[p.id]) yaw[p.id] = qnorm(qmul(old.yaw[p.id], qyaw(-twistY(qmul(t.qw, qinv(old.q0[p.id]))))));
+      q0[p.id] = t.qw;
     }
-    this.calib = { q0, fwd: fwd ? f : null, done: !!fwd, at: Date.now() };
+    const done = !!yaw && this.mustParts.every((p) => !q0[p] || yaw[p]);
+    this.calib = { q0, yaw, done, at: Date.now() };
     this.changed();
     return { ok: true, missing };
   }
 
-  /** 2단계: 몸의 앞쪽 찾기
-   *  다리 트래커가 있으면 살짝 앉은 자세에서 허벅지가 나간 방향, 없으면(팔 세트) 상체를 숙인 방향 */
+  /** 2단계(스키 자세): 트래커마다 몸의 앞쪽 찾기
+   *  무릎을 굽히고 상체를 숙이면 모든 뼈가 앞뒤로 기움 → 각 트래커가 '자기 기준으로 어느 쪽으로 기울었는지'가 곧 그 트래커가 보는 몸의 앞쪽.
+   *  트래커마다 수평 방향 기준이 달라서, 한 트래커(허벅지)에서 구한 앞쪽을 다른 트래커에 쓰면 뼈대가 제각각 돌아감 */
   calibrateForward() {
     if (!this.calib) return { ok: false, msg: "먼저 똑바로 서서 1단계를 해주세요" };
-    const thighs = ["l_thigh", "r_thigh"].map((p) => this.rel(p) && qrot(this.rel(p), DOWN)).filter(Boolean);
-    const torso = SPINE_ROOT.map((p) => this.rel(p) && qrot(this.rel(p), UP)).filter(Boolean);
-    const ds = thighs.length ? thighs : torso;
-    if (!ds.length) return { ok: false, msg: "골반이나 가슴 트래커가 필요해요" };
-    let h = [0, 0, 0];
-    for (const d of ds) h = add(h, [d[0], 0, d[2]]);
-    h = mul(h, 1 / ds.length);
-    if (Math.hypot(h[0], h[2]) < 0.25) return { ok: false, msg: thighs.length ? "조금 더 앉아주세요 (무릎을 앞으로)" : "상체를 조금 더 숙여주세요" };
-    const fwdWorld = flat(h);
-    // 부위별 '기준 자세에서의 앞쪽' = 지금 회전을 되돌린 방향
-    const fwd = {};
-    for (const p of Object.keys(this.calib.q0)) {
-      const r = this.rel(p);
-      if (r) fwd[p] = flat(qrot(qinv(r), fwdWorld)); // 기준 자세는 똑바로 선 자세라 수평으로 맞춤
+    const q0 = this.calib.q0, must = this.mustParts;
+    const gone = must.find((p) => q0[p] && !this.live(p));
+    if (gone) return { ok: false, msg: `${PART[gone].name} 트래커 연결이 끊겼어요` };
+    const yaw = {}, weak = [];
+    for (const p of Object.keys(q0)) {
+      const r = this.rawRel(p);
+      if (!r) continue;
+      const u = qrot(r, UP), s = skiSign(p);
+      if (Math.hypot(u[0], u[2]) < MIN_TILT) { weak.push(p); continue; }
+      yaw[p] = qyaw(heading(FWD) - heading([u[0] * s, 0, u[2] * s])); // 이 트래커 기준의 앞쪽 → 공통 앞쪽
     }
-    this.calib.fwd = fwd;
+    const lack = weak.filter((p) => must.includes(p));
+    if (lack.length || !SPINE_ROOT.some((p) => yaw[p])) {
+      const msg = lack.some((p) => /thigh/.test(p)) ? "조금 더 앉아주세요 (무릎을 앞으로)"
+        : lack.some((p) => /arm/.test(p)) && !lack.some((p) => !/arm/.test(p)) ? "두 팔을 앞으로 더 뻗어주세요"
+        : lack.some((p) => /shin/.test(p)) ? "무릎을 발끝 쪽으로 더 내밀어주세요" : "상체를 조금 더 숙여주세요";
+      return { ok: false, msg, lack };
+    }
+    // 거의 안 기운 부위(발·손·어깨 등)는 이어진 부위의 방향을 따름
+    for (const p of weak) { const src = (INHERIT[p] || TORSO_PARTS).find((x) => yaw[x]); if (src) yaw[p] = yaw[src]; }
+    this.calib.yaw = yaw;
     this.calib.done = true;
     this.changed();
     return { ok: true };
   }
 
-  /** 기준 자세 대비 회전 (월드 좌표) — 부착 방향과 상관없음 */
-  rel(part) {
+  /** 기준 자세 대비 회전 — 그 트래커 자신의 좌표 기준 (보정 계산용) */
+  rawRel(part) {
     const t = this.live(part), q0 = this.calib?.q0?.[part];
     return t && q0 ? qnorm(qmul(t.qw, qinv(q0))) : null;
   }
-  /** 기준 자세에서 그 뼈의 방향 (월드) */
+  /** 기준 자세 대비 회전 — 모든 부위 공통 좌표(앞 = FWD) 기준. 부착 방향·트래커별 방향 기준과 상관없음 */
+  rel(part) {
+    const r = this.rawRel(part);
+    if (!r) return null;
+    const y = this.calib.yaw?.[part];
+    return y ? qnorm(qmul(qmul(y, r), qinv(y))) : r;
+  }
+  /** 기준 자세에서 그 뼈의 방향 */
   restDir(part) {
-    const p = PART[part], f = this.calib?.fwd?.[part] || [0, 0, -1];
+    const p = PART[part];
     if (p.rest === "up") return UP;
     if (p.rest === "down") return DOWN;
-    if (p.rest === "fwd") return f;
-    return mul(norm(cross(UP, f)), p.side); // 어깨: 바깥쪽
+    if (p.rest === "fwd") return FWD;
+    return mul(norm(cross(UP, FWD)), p.side); // 어깨: 바깥쪽
   }
   /** 지금 뼈 방향 */
   dir(part) {
     const r = this.rel(part);
     return r ? qrot(r, this.restDir(part)) : null;
   }
-  fwdOf(part) { const r = this.rel(part); return r ? qrot(r, this.calib?.fwd?.[part] || [0, 0, -1]) : null; }
+  fwdOf(part) { const r = this.rel(part); return r ? qrot(r, FWD) : null; }
 
   /** 연결된 트래커가 모두 가만히 있는지 */
   allStill() {
@@ -586,8 +623,8 @@ class TrackerRig {
     };
   }
 
-  /** 3D 보기 기준 방향: 보정할 때 몸이 바라본 방향 (월드) */
-  get viewForward() { const f = this.calib?.fwd; return f && (f.hip || f.waist || f.chest || f.upper_chest) || null; }
+  /** 3D 보기 기준 방향: 보정할 때 몸이 바라본 방향 */
+  get viewForward() { return this.calib?.done ? FWD : null; }
 
   setDemoScene(s) { this.source?.setScene?.(s); }
 }

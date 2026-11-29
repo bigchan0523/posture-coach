@@ -151,6 +151,44 @@ export function runTrackerTests(check) {
     }
     check("보통 스쿼트에선 무릎 모임 경고 없음", !seen.has("knees_caving") && !seen.has("knees_caving_right"), [...seen].join(","));
   }
+
+  console.log("트래커마다 방향 기준이 다를 때 (실제 트래커: 켜진 순간이 저마다 0°)");
+  for (const set of ["core", "full"]) {
+    const frames = { chest: 40, hip: -70, l_thigh: 150, r_thigh: -30, l_shin: 80, r_shin: 200, l_upper_arm: 15, r_upper_arm: 260, l_lower_arm: -120, r_lower_arm: 95 };
+    rig.setSet(set);
+    for (const p of PARTS) rig.setAssign(p.id, cfg.ids[p.id]);
+    Object.assign(cfg.drift, frames);
+    feed("stand", 0); feed("stand", 0.02);
+    check(`${set}: 서기 보정`, rig.calibrateStand().ok && !rig.ready);
+    feed("calib", 0.1);
+    check(`${set}: 덜 기울면 다시 요청`, !rig.calibrateForward().ok);
+    feed("calib", 1);
+    check(`${set}: 스키 자세 보정`, rig.calibrateForward().ok && rig.ready);
+    const flatKnees = () => { const d = rig.derived(); return Math.abs(d.left_knee_in) < 2 && Math.abs(d.right_knee_in) < 2 && Math.abs(d.front_hip_angle - 45) < 3; };
+    const info = () => { const d = rig.derived(), a = rig.jointAngles(); return `무릎 ${a.leftKnee.toFixed(1)}/${a.rightKnee.toFixed(1)} 모임 ${d.left_knee_in.toFixed(1)}/${d.right_knee_in.toFixed(1)} 엉덩이 ${d.front_hip_angle.toFixed(1)}`; };
+    feed("squat", 1 + 1.3);
+    let a = rig.jointAngles();
+    check(`${set}: 무릎 ≈ 60°, 상체 ≈ 40°, 무릎이 정면`, Math.abs(a.leftKnee - 60) < 3 && Math.abs(a.rightKnee - 60) < 3 && Math.abs(a.trunk - 40) < 3 && flatKnees(), info());
+    if (set === "full") { feed("bicep_curl", 1 + 1.3); a = rig.jointAngles(); check("full: 팔꿈치 ≈ 30°", Math.abs(a.leftElbow - 30) < 4 && Math.abs(a.rightElbow - 30) < 4, `${a.leftElbow?.toFixed(1)} ${a.rightElbow?.toFixed(1)}`); }
+    {
+      const ex = load("squat");
+      for (let t = 0; t < 1 + 2.6 * 6; t += 1 / 30) { feed("squat", t); const r = rig.landmarks("side"); ex.update(r.lm, t * 1000, r.W, r.H, { allViews: true, derived: r.derived }); }
+      check(`${set}: 스쿼트 ${ex.counter}회 (기대 4)`, ex.counter === 4);
+    }
+    // 운동 중 허벅지·골반 트래커가 수평으로 틀어지고(드리프트) 몸도 다른 쪽을 보게 됨 → 다시 서면 고쳐져야 함
+    cfg.drift.l_thigh += 25; cfg.drift.hip -= 18; cfg.yaw += 60;
+    feed("squat", 1 + 1.3);
+    check(`${set}: 틀어지면 무릎이 옆으로 나간 것처럼 보임`, !flatKnees(), info());
+    for (let i = 0; i < 40; i++) feed("stand", 0);
+    check(`${set}: 틀어져도 서 있음 감지`, rig.standingStill());
+    rig.calibrateStand({ only: rig.bodyParts });
+    check(`${set}: 다시 서도 보정 유지`, rig.ready);
+    feed("squat", 1 + 1.3);
+    a = rig.jointAngles();
+    check(`${set}: 다시 서면 틀어짐·몸 방향 해결`, Math.abs(a.leftKnee - 60) < 3 && flatKnees(), info());
+    cfg.yaw -= 60;
+    for (const k of Object.keys(frames)) delete cfg.drift[k];
+  }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

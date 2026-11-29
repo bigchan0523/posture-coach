@@ -2,7 +2,7 @@
 // 외부 라이브러리 없이 캔버스 2D에 원근 투영으로 그림
 //
 // const v = new Skeleton3D(canvas, { dark: true });
-// v.render(rig.skeleton(), { forward: rig.calib.fwd.hip, alert: false, labels: [...] })
+// v.render(rig.skeleton(), { forward: rig.viewForward, alert: false, labels: [...] })
 
 const UP = [0, 1, 0];
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];

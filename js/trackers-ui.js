@@ -68,10 +68,10 @@ export function trackersScreen(backBar) {
 
   <section class="block">
     <h3>보정</h3>
-    <p class="muted">트래커를 몸에 붙인 뒤, 운동 전에 한 번. 붙이는 방향은 아무렇게나 해도 돼요</p>
+    <p class="muted">트래커를 몸에 붙인 뒤, 운동 전에 한 번. 붙이는 방향은 아무렇게나 해도 돼요. 1단계와 2단계는 같은 쪽을 바라보고 해주세요</p>
     <div class="trk-cal">
       <button class="btn outline" data-act="trk-cal1"><b>1</b> 똑바로 서기</button>
-      <button class="btn outline" data-act="trk-cal2"><b>2</b> ${rig.hasLegs ? "살짝 앉기" : "상체 숙이기"}</button>
+      <button class="btn outline" data-act="trk-cal2"><b>2</b> ${rig.hasLegs ? "스키 자세" : "상체 숙이기"}</button>
     </div>
     <p id="trkCalMsg" class="trk-msg" aria-live="polite"></p>
   </section>
@@ -190,6 +190,11 @@ function findStep() {
   }
 }
 
+// 2단계 자세 안내 (모든 트래커가 앞뒤로 기울어야 트래커마다 앞쪽을 알 수 있음)
+const SKI_TEXT = () => (rig.hasLegs
+  ? `스키 타듯 무릎을 굽히고 상체를 숙여요. 무릎과 발끝은 정면으로${rig.hasArms ? ", 두 팔은 앞으로 뻗어요" : ""}`
+  : "인사하듯 상체를 숙이고 두 팔을 앞으로 뻗어요");
+
 /** 3초 세고 보정 */
 function countdown(label, scene, fn) {
   if (ui.cal) return;
@@ -232,12 +237,12 @@ export function onTrackerAct(act, b, rerender) {
       countdown("똑바로 서서 앞을 보세요…", "stand", () => {
         const r = rig.calibrateStand();
         if (!r.ok) return r;
-        return { ok: true, text: rig.ready ? "다시 맞췄어요" : `1단계 완료${r.missing.length ? ` (연결 안 된 부위: ${r.missing.join(", ")})` : ""}. 이제 2단계: ${rig.hasLegs ? "무릎을 앞으로 내밀며 살짝 앉아요" : "인사하듯 상체를 앞으로 숙여요"}`, say: rig.ready ? "다시 맞췄어요" : rig.hasLegs ? "이제 살짝 앉아주세요" : "이제 상체를 숙여주세요" };
+        return { ok: true, text: rig.ready ? "다시 맞췄어요" : `1단계 완료${r.missing.length ? ` (연결 안 된 부위: ${r.missing.join(", ")})` : ""}. 이제 2단계: ${SKI_TEXT()}`, say: rig.ready ? "다시 맞췄어요" : rig.hasLegs ? "이제 스키 자세를 해주세요" : "이제 상체를 숙여주세요" };
       });
       return true;
     case "trk-cal2":
       ui.msg = "";
-      countdown(rig.hasLegs ? "무릎을 앞으로, 살짝 앉으세요…" : "인사하듯 상체를 숙이세요…", rig.hasLegs ? "calib" : "bow", () => {
+      countdown(rig.hasLegs ? `스키 자세: 무릎 굽히고 상체 숙이기${rig.hasArms ? ", 팔은 앞으로" : ""}…` : "상체를 숙이고 팔은 앞으로…", rig.hasLegs ? "calib" : "bow", () => {
         const r = rig.calibrateForward();
         rig.setDemoScene(rig.hasLegs ? "squat" : "bicep_curl");
         return r.ok ? { ok: true, text: "보정 완료! 아래 미리보기에서 움직임을 확인해보세요", say: "보정 완료" } : r;
