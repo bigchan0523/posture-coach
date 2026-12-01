@@ -505,3 +505,10 @@ body.in-session .tabbar { display: none; }
 .src-note b { color: var(--sky-deep); }
 .trk-dlg-ico { width: 56px; height: 56px; border-radius: 50%; background: var(--surface); color: var(--sky-deep); display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; }
 .trk-dlg-ico svg { width: 28px; height: 28px; }
+
+/* ---------- PC 시연 (pc.html 안에서 열렸을 때) ---------- */
+/* 운동 화면은 창 전체로 넓어지므로, 안내 창·버튼이 가로로 너무 길어지지 않게 가운데로 모은다 */
+html.pc-frame .s-panel, html.pc-frame .s-messages, html.pc-frame .s-controls { max-width: 560px; margin-left: auto; margin-right: auto; }
+html.pc-frame .s-notice { right: auto; max-width: 420px; }
+html.pc-frame ::-webkit-scrollbar { width: 0; height: 0; }
+html.pc-frame { scrollbar-width: none; }

@@ -1,0 +1,20 @@
+# main에 올릴 때마다 웹 버전(노트북 시연용 pc.html 포함)을 gh-pages 브랜치에 그대로 복사한다
+# → https://bigchan0523.github.io/posture-coach/pc.html
+name: Web (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gh-pages 브랜치 갱신
+        run: git push --force origin HEAD:gh-pages
