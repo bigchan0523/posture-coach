@@ -120,6 +120,7 @@ function homeScreen() {
     </div>
   </section>
 
+  <div class="home-side">
   <section class="block">
     <h3>자세 테스트</h3>
     <p class="muted">한 세트만 해보고 자세 점수를 받아요</p>
@@ -132,7 +133,8 @@ function homeScreen() {
   <section class="block">
     <h3>최근 운동</h3>
     ${last ? recordRow(last) : `<p class="empty">아직 기록이 없어요. 오늘의 루틴으로 첫 운동을 시작해보세요.</p>`}
-  </section>`;
+  </section>
+  </div>`;
 }
 
 // 인사: 닉네임(설정) → 구글 이름 → 없으면 인사만

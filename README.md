@@ -15,7 +15,7 @@
 |---|---|
 | 내 PC에서 | 이 폴더에서 `python -m http.server 8000` → 브라우저로 `http://localhost:8000` |
 | 폰에서 | GitHub에 올리고 Vercel에 연결 (Framework: Other, 빌드 명령 없음) → https 주소로 접속 |
-| 노트북으로 시연 | `pc.html`을 연다 (https://bigchan0523.github.io/posture-coach/pc.html). 화면 가운데에 폰 모양으로 뜨고, 운동을 시작하면 카메라 화면이 창 전체로 넓어진다. 오른쪽 위 '전체 화면' 버튼이나 F11 |
+| 노트북으로 시연 | `pc.html`을 연다 (https://bigchan0523.github.io/posture-coach/pc.html). 노트북 화면 비율 배치(왼쪽 메뉴, 두 칸 화면)로 뜬다. 왼쪽 아래에 '전체 화면'과 '처음으로'(기록·설정 초기화, 여러 명 체험용) 버튼 |
 | 카메라 없이 화면 확인 | 주소 뒤에 `?demo` (가짜 사람이 스쿼트·푸시업·바이셉 컬·점핑 잭을 함) |
 
 카메라는 **https 주소나 localhost에서만** 켜진다. 처음 시작할 때 인식 모델과 실행 파일(합쳐서 십수 MB)을 내려받으므로 인터넷이 필요하다.
