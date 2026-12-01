@@ -63,7 +63,7 @@ export function frontPose(p = {}) {
   const flat = {};
   const hipH = L.thigh + L.shank + L.ankleH;
   const drop = p.drop ?? 0; // 쪼그려 앉으면 엉덩이 높이가 내려감(정면에서는 높이 변화만 보임)
-  // p.squat: { thigh, shank, lean } (도) — 허벅지·정강이·상체가 카메라 쪽으로 기운 각도 → 화면에서는 그만큼 짧아 보임
+  // p.squat: { thigh, shank, lean } (도) — 허벅지·종아리·상체가 카메라 쪽으로 기운 각도 → 화면에서는 그만큼 짧아 보임
   const sq = p.squat;
   const cos = (d) => Math.cos(rad(d ?? 0));
   const kneeY = sq ? L.ankleH + L.shank * cos(sq.shank) : null;

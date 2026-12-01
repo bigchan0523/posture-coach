@@ -129,7 +129,7 @@ export function runTrackerTests(check) {
       const k = sim.cycle((t % 2.6) / 2.6);
       const d = (() => {
         const base = { ...Object.fromEntries(Object.entries(demoDirections(sim, "squat", 1 + (t % 2.6)))) };
-        const inward = 0.35 * k; // 허벅지는 안쪽으로, 정강이는 다시 바깥으로
+        const inward = 0.35 * k; // 허벅지는 안쪽으로, 종아리는 다시 바깥으로
         const tilt = (v, l) => [v[0], v[1], v[2] + l * Math.hypot(v[0], v[1])];
         return { ...base, l_thigh: tilt(base.l_thigh, -inward), r_thigh: tilt(base.r_thigh, inward), l_shin: tilt(base.l_shin, inward), r_shin: tilt(base.r_shin, -inward) };
       })();

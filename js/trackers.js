@@ -2,7 +2,7 @@
 //
 // 흐름
 //  1) 폰 안의 수신기(native/android/SlimeServer.java)가 트래커 6개의 회전값(쿼터니언)을 받음
-//  2) 부위 지정: 가슴·골반·양 허벅지·양 정강이 (흔들어서 찾기)
+//  2) 부위 지정: 가슴·골반·양 허벅지·양 종아리 (흔들어서 찾기)
 //  3) 보정 (SlimeVR의 '전체 초기화' + '부착 방향 초기화'와 같은 원리)
 //     - 똑바로 서기: 지금 자세를 '모든 뼈가 수직'인 기준으로 저장 → 트래커를 어떤 방향으로 붙였든 상관없음
 //     - 스키 자세(무릎 굽히고 상체 숙이기): 트래커마다 '몸의 앞쪽'이 어느 쪽인지 알아냄
@@ -86,8 +86,8 @@ export const PARTS = [
   { id: "r_hand", name: "오른손", rest: "down", x: 42, y: 200 },
   { id: "l_thigh", name: "왼쪽 허벅지", rest: "down", x: 116, y: 228 },
   { id: "r_thigh", name: "오른쪽 허벅지", rest: "down", x: 84, y: 228 },
-  { id: "l_shin", name: "왼쪽 정강이", rest: "down", x: 118, y: 304 },
-  { id: "r_shin", name: "오른쪽 정강이", rest: "down", x: 82, y: 304 },
+  { id: "l_shin", name: "왼쪽 종아리", rest: "down", x: 118, y: 304 },
+  { id: "r_shin", name: "오른쪽 종아리", rest: "down", x: 82, y: 304 },
   { id: "l_foot", name: "왼발", rest: "fwd", x: 122, y: 360 },
   { id: "r_foot", name: "오른발", rest: "fwd", x: 78, y: 360 },
 ];
@@ -96,7 +96,7 @@ const LEGS = ["l_thigh", "r_thigh", "l_shin", "r_shin"];
 
 const ARMS = ["l_upper_arm", "r_upper_arm", "l_lower_arm", "r_lower_arm"];
 const TORSO_PARTS = ["upper_chest", "chest", "waist", "hip"];
-// 스키 자세에서 그 뼈의 '위쪽'이 기우는 방향: +1 = 앞 (몸통·정강이), -1 = 뒤 (허벅지·앞으로 뻗은 팔)
+// 스키 자세에서 그 뼈의 '위쪽'이 기우는 방향: +1 = 앞 (몸통·종아리), -1 = 뒤 (허벅지·앞으로 뻗은 팔)
 const skiSign = (id) => (/thigh|arm|hand/.test(id) ? -1 : 1);
 // 스키 자세에서 거의 안 기우는 부위(발·어깨 등)가 방향을 물려받을 이웃 부위
 const INHERIT = {
@@ -104,7 +104,7 @@ const INHERIT = {
   l_shoulder: TORSO_PARTS, r_shoulder: TORSO_PARTS, head: ["neck", ...TORSO_PARTS], neck: ["head", ...TORSO_PARTS],
 };
 
-// 트래커 개수 세트: 6개(다리용 / 팔용) · 10개(다리 + 팔). 팔·다리는 한쪽에 2개씩 (위팔·아래팔 / 허벅지·정강이)
+// 트래커 개수 세트: 6개(다리용 / 팔용) · 10개(다리 + 팔). 팔·다리는 한쪽에 2개씩 (위팔·아래팔 / 허벅지·종아리)
 export const SETS = [
   { id: "core", n: 6, name: "하체 세트", note: "가슴·골반 + 양다리 · 하체 운동", parts: ["chest", "hip", ...LEGS] },
   { id: "arms6", n: 6, name: "팔 세트", note: "가슴·골반 + 양팔 · 팔 운동", parts: ["chest", "hip", ...ARMS] },
