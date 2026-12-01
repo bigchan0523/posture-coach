@@ -807,7 +807,7 @@ $video.addEventListener("change", () => {
 });
 
 // ---------- 시작 ----------
-// 시작 화면: 앱을 켠 뒤 3초 동안 보여주고 사라짐 (?nosplash 로 끌 수 있음)
+// 시작 화면: 앱을 켠 뒤 3초 동안 보여주고 사라짐 (?nosplash 로 끌 수 있음, ?tapstart 면 누를 때까지 기다림)
 const $splash = document.getElementById("splash");
 function hideSplash() {
   if (!$splash) return;
@@ -815,7 +815,14 @@ function hideSplash() {
   setTimeout(() => $splash.remove(), 400);
 }
 if (new URLSearchParams(location.search).has("nosplash")) $splash?.remove();
-else setTimeout(hideSplash, Math.max(0, 3000 - performance.now()));
+else if ($splash && new URLSearchParams(location.search).has("tapstart")) {
+  // 시연용(pc.html): 시작 화면이 저절로 사라지지 않고, 누르면 시작
+  $splash.classList.add("tap");
+  $splash.insertAdjacentHTML("beforeend", '<span class="splash-tap">화면을 누르면 시작해요</span>');
+  const go = (e) => { if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return; removeEventListener("keydown", go); hideSplash(); };
+  $splash.addEventListener("click", go, { once: true });
+  addEventListener("keydown", go);
+} else setTimeout(hideSplash, Math.max(0, 3000 - performance.now()));
 
 let homeKey = "";
 // 계정: 로그인돼 있으면 시작할 때 동기화. 상태가 바뀌면 설정 창·화면 다시 그림

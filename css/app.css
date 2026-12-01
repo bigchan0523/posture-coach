@@ -342,6 +342,9 @@ body.in-session .tabbar { display: none; }
 .splash p { font-size: 30px; font-weight: 800; letter-spacing: -0.02em;
   background-image: linear-gradient(90deg, #74ccff, #3ea4ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .splash.hide { opacity: 0; pointer-events: none; }
+.splash.tap { cursor: pointer; }
+.splash-tap { position: absolute; left: 0; right: 0; bottom: 14vh; text-align: center; color: var(--muted); font-size: 18px; font-weight: 700; animation: splashTap 1.6s ease-in-out infinite; }
+@keyframes splashTap { 50% { opacity: .35; } }
 
 /* ---------- 운동 화면 로딩 ---------- */
 .s-loading { position: absolute; inset: 0; z-index: 30; background: #fff; color: var(--ink); display: flex; align-items: center; justify-content: center; transition: opacity .3s ease; }

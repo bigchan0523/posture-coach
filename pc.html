@@ -32,7 +32,8 @@
     const frame = document.getElementById("app");
     const STORE_KEY = "posture-coach.v1"; // js/store.js 의 KEY 와 같아야 함
     // 주소 뒤에 붙인 것(?demo 등)은 앱에도 그대로 넘긴다
-    frame.src = "index.html" + location.search;
+    // tapstart: 시작 화면(오늘의 운동)을 누르면 시작
+    frame.src = "index.html" + (location.search ? location.search + "&" : "?") + "tapstart";
     frame.addEventListener("load", () => {
       const doc = frame.contentDocument;
       doc.documentElement.classList.add("pc-frame");
