@@ -38,6 +38,7 @@
       const doc = frame.contentDocument;
       doc.documentElement.classList.add("pc-frame");
       // 운동 화면(body.in-session)일 때는 구석 버튼을 숨긴다
+      doc.addEventListener("pointerdown", keepAwake, true);
       const sync = () => document.body.classList.toggle("wide", doc.body.classList.contains("in-session"));
       new MutationObserver(sync).observe(doc.body, { attributes: true, attributeFilter: ["class"] });
       sync();
@@ -56,6 +57,18 @@
       try { localStorage.removeItem(STORE_KEY); } catch { /* 무시 */ }
       frame.contentWindow.location.reload();
     });
+    // 화면 꺼짐 방지: 이 창이 보이는 동안 노트북 화면이 저절로 꺼지지 않게 한다 (Screen Wake Lock).
+    // 다른 창으로 갔다 오면 풀리므로 돌아올 때 다시 잡고, 혹시 풀렸을 때를 대비해 누를 때와 30초마다 확인한다.
+    let wake = null;
+    async function keepAwake() {
+      if (!navigator.wakeLock || document.visibilityState !== "visible" || (wake && !wake.released)) return;
+      try { wake = await navigator.wakeLock.request("screen"); } catch { wake = null; }
+    }
+    document.addEventListener("visibilitychange", keepAwake);
+    addEventListener("pointerdown", keepAwake, true);
+    addEventListener("focus", keepAwake);
+    setInterval(keepAwake, 30000);
+    keepAwake();
     const full = document.getElementById("full");
     const isFull = () => !!document.fullscreenElement || (innerHeight >= screen.height - 2 && innerWidth >= screen.width - 2);
     full.addEventListener("click", () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {})));
